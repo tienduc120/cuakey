@@ -9,9 +9,10 @@ Type Vietnamese on Windows. CuaKey is a small, free Vietnamese keyboard: switch 
 Open Terminal and run:
 
 ```
-winget install 9N8VN97FF4L0
+winget install cuakey
 ```
 
+If winget lists more than one match, use the Store ID instead: `winget install 9N8VN97FF4L0`.
 Or click the badge above to get it from the Microsoft Store. Both give you the Store version: signed by Microsoft, so Windows trusts it, and it updates itself.
 
 ## Use
