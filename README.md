@@ -1,6 +1,25 @@
 # CuaKey
 
-Vietnamese typing for Windows, small and written in Rust.
+Type Vietnamese on Windows. CuaKey is a small, free Vietnamese keyboard: switch it on, type in any app, and the accents appear as you type, so `Vieejt Nam` becomes **Việt Nam**.
+
+<a href="https://apps.microsoft.com/detail/9N8VN97FF4L0"><img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Get it from Microsoft" width="200"></a>
+
+## Install
+
+Open Terminal and run:
+
+```
+winget install 9N8VN97FF4L0
+```
+
+Or click the badge above to get it from the Microsoft Store. Both give you the Store version: signed by Microsoft, so Windows trusts it, and it updates itself.
+
+## Use
+
+1. Open CuaKey from the Start menu. It sits in the tray next to the clock, and starts with Windows from then on (you can turn that off in the settings).
+2. Press **Ctrl+Shift**, or click the tray icon, to switch between Vietnamese and English.
+3. Type in Telex: `aa` â, `aw` ă, `ee` ê, `oo` ô, `ow` ơ, `uw` ư, `dd` đ, and the tones `s` sắc, `f` huyền, `r` hỏi, `x` ngã, `j` nặng. VNI and Simple Telex are in the settings.
+4. Press **Ctrl+Shift+F5**, or double-click the tray icon, to open the settings.
 
 ![The CuaKey control panel](docs/images/ui-sample.png)
 
@@ -21,28 +40,19 @@ Vietnamese typing for Windows, small and written in Rust.
 - Code table conversion, and quick convert from the clipboard.
 - An English or Vietnamese interface, light or dark (the button in the settings window's corner); windows reopen where you closed them.
 
-## Install
+## The zip version
 
-Get CuaKey from the [Microsoft Store](https://apps.microsoft.com/detail/9N8VN97FF4L0), or with `winget install --source msstore 9N8VN97FF4L0`.
-The Store version is signed by Microsoft, so SmartScreen and Smart App Control accept it, and it updates itself.
-To remove it, uninstall CuaKey in Settings > Apps; its settings and macros go with it.
-Moving from the zip: turn off "Start with Windows" in the zip version and exit it first, so only one CuaKey starts with Windows.
+Download the zip from [Releases](https://github.com/tienduc120/cuakey/releases), unpack it, and run `cuakey.exe`.
+It is not code-signed: if SmartScreen warns about it, choose "More info", then "Run anyway"; Smart App Control blocks it.
+Unlike the Store version, it can run as administrator, to type into apps that run as administrator.
+Moving from the zip to the Store: turn off "Start with Windows" in the zip version and exit it first, so only one CuaKey starts with Windows.
 
-Or download the zip from the Releases page, unpack it, and run `cuakey.exe`.
-The zip is not code-signed: if SmartScreen warns about it, choose "More info", then "Run anyway"; Smart App Control blocks it.
-To remove it, turn off "Start with Windows" in the settings, choose Exit from the tray menu, and delete the folder.
-Settings and macros stay in `%APPDATA%\CuaKey`.
+## Uninstall
+
+- Store version: uninstall CuaKey in Settings > Apps; its settings and macros go with it.
+- Zip version: turn off "Start with Windows" in the settings, choose Exit from the tray menu, and delete the folder. Settings and macros stay in `%APPDATA%\CuaKey`.
 
 CuaKey sends nothing over the network; see the [privacy policy](PRIVACY.md).
-
-## Shortcuts
-
-| Shortcut                      | Action                                                                  |
-| ----------------------------- | ----------------------------------------------------------------------- |
-| Ctrl+Shift                    | Switch between Vietnamese and English (acts when the keys are released) |
-| Ctrl+Shift+F5                 | Open the settings                                                       |
-| Click on the tray icon        | Switch between Vietnamese and English                                   |
-| Double click on the tray icon | Open the settings                                                       |
 
 ## How it works
 
