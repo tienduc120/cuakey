@@ -8,7 +8,7 @@ use cuakey_interfaces::{
     notice_message,
 };
 use eframe::egui::{Context, IconData, Pos2, Ui, Vec2, ViewportBuilder, ViewportCommand, ViewportId};
-use platform_windows::ScreenRect;
+use platform_windows::{Install, ScreenRect};
 
 use super::place::{correction, opening_point, placed_window, reported_place};
 use crate::args::window_name;
@@ -33,6 +33,14 @@ pub(super) struct Window {
     settling_at: Option<WindowPlace>,
     /// Where its native window was when last drawn, kept for when it closes.
     last_place: Option<WindowPlace>,
+}
+
+/// The platform the settings window offers its options for, as `CuaKey` was installed.
+pub(super) const fn platform_of(install: Install) -> Platform {
+    match install {
+        Install::Loose => Platform::Windows,
+        Install::Packaged => Platform::WindowsStore,
+    }
 }
 
 #[derive(Debug)]
@@ -79,10 +87,11 @@ impl Window {
     pub(super) fn open(kind: WindowKind, stores: &Stores) -> Self {
         let (prefs, prefs_origin, prefs_error) = Origin::of(stores.load_preferences());
         let mut macros_origin = Origin::Stored;
+        let platform = platform_of(Install::current());
         let view = match kind {
-            WindowKind::Settings => View::Settings(SettingsWindow::new(prefs, Platform::Windows)),
+            WindowKind::Settings => View::Settings(SettingsWindow::new(prefs, platform)),
             WindowKind::About => {
-                let mut window = SettingsWindow::new(prefs, Platform::Windows);
+                let mut window = SettingsWindow::new(prefs, platform);
                 window.reveal_about();
                 View::Settings(window)
             }

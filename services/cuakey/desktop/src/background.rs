@@ -25,16 +25,16 @@ use cuakey_interfaces::{
 };
 use platform_clock::{Clock, SystemClock};
 use platform_windows::{
-    AppMessage, CreateMessageWindowError, FocusCell, FocusChange, FocusClass, FocusWatch, KeyboardHook, MessageWindow,
-    RelaunchError, SingleInstanceError, SingleInstanceGuard, StartFocusWatchError, StartHookError, StartupMode, Tray,
-    TrayError, TrayEvent, apply_startup, beep, double_click_time, foreground_layout, ime_open, is_elevated, is_english,
-    post_to, program_path, relaunch_elevated, set_desktop_shortcut, show_notice, show_notice_and_wait,
-    trim_working_set,
+    AppMessage, CreateMessageWindowError, FocusCell, FocusChange, FocusClass, FocusWatch, Install, KeyboardHook,
+    MessageWindow, RelaunchError, SingleInstanceError, SingleInstanceGuard, StartFocusWatchError, StartHookError,
+    StartupMode, Tray, TrayError, TrayEvent, apply_startup, beep, double_click_time, foreground_layout, ime_open,
+    is_elevated, is_english, post_to, program_path, relaunch_elevated, set_desktop_shortcut, show_notice,
+    show_notice_and_wait, trim_working_set,
 };
 
 use self::hook::{HookHandler, HookWorld, Report, SessionUpdate};
 use self::menu::{MenuMap, menu_app, tray_icon, tray_tooltip};
-use self::system::{Occasion, SystemChanges, startup_mode, startup_notice, system_changes};
+use self::system::{Occasion, SystemChanges, runs_as_administrator, startup_mode, startup_notice, system_changes};
 use self::tray_clicks::{TrayClicks, TrayResponse};
 use crate::args::{Mode, window_args};
 use crate::processes::{BACKGROUND_CLASS, UI_CLASS, shown_window, take_instance, window_kind};
@@ -88,14 +88,15 @@ fn start(focus_log: Option<&Path>, args: &[String]) -> Result<(), StartError> {
     let prefs = load_preferences(&stores);
     let language = prefs.view.system.interface_language;
     let macros = load_macros(&stores, language);
-    let Some(_guard) = elevate_if_asked(guard, &prefs, args)? else {
+    let install = Install::current();
+    let Some(_guard) = elevate_if_asked(guard, &prefs, install, args)? else {
         return Ok(());
     };
     // The defaults in place of unread preferences are not the user's way to start, so Windows keeps its own.
     if prefs.origin.may_save() {
-        apply_startup_mode(startup_mode(&prefs.view.system), Occasion::Start, language);
+        apply_startup_mode(startup_mode(&prefs.view.system, install), Occasion::Start, language);
     }
-    serve(stores, prefs, macros, focus_log)
+    serve(stores, prefs, macros, install, focus_log)
 }
 
 /// The preferences the background starts with, and whether they may be saved over the stored ones.
@@ -125,15 +126,16 @@ fn load_macros(stores: &Stores, language: InterfaceLanguageValue) -> Vec<MacroVi
     })
 }
 
-/// Starts `CuaKey` again as administrator when the settings ask for it and this process is not. The guard goes first,
-/// so the new process can take it; `None` means the new process runs and this one is done. A refused or failed prompt
-/// carries on with normal rights, after a notice.
+/// Starts `CuaKey`, installed as `install`, again as administrator when the settings ask for it and this process is
+/// not. The guard goes first, so the new process can take it; `None` means the new process runs and this one is done.
+/// A refused or failed prompt carries on with normal rights, after a notice.
 fn elevate_if_asked(
     guard: SingleInstanceGuard,
     prefs: &Loaded,
+    install: Install,
     args: &[String],
 ) -> Result<Option<SingleInstanceGuard>, StartError> {
-    if prefs.view.system.run_as_administrator == Toggle::Off || is_elevated() {
+    if !runs_as_administrator(&prefs.view.system, install) || is_elevated() {
         return Ok(Some(guard));
     }
     drop(guard);
@@ -151,7 +153,13 @@ fn elevate_if_asked(
 }
 
 /// Starts the threads and the icon, and runs the message loop until a `Quit`.
-fn serve(stores: Stores, prefs: Loaded, macros: Vec<MacroView>, focus_log: Option<&Path>) -> Result<(), StartError> {
+fn serve(
+    stores: Stores,
+    prefs: Loaded,
+    macros: Vec<MacroView>,
+    install: Install,
+    focus_log: Option<&Path>,
+) -> Result<(), StartError> {
     let Loaded { view: prefs, origin } = prefs;
     let session = TypingSession::new(&prefs, &macros).map_err(StartError::Session)?;
     let (updates, session_updates) = mpsc::channel();
@@ -161,6 +169,7 @@ fn serve(stores: Stores, prefs: Loaded, macros: Vec<MacroView>, focus_log: Optio
     let background = Rc::new(Background {
         stores,
         origin,
+        install,
         prefs: RefCell::new(prefs),
         macros: RefCell::new(macros),
         last_app: Arc::clone(&last_app),
@@ -273,6 +282,8 @@ struct Background {
     stores: Stores,
     /// Whether the preferences this run started with were read, and so may be saved, for the whole run.
     origin: Origin,
+    /// How this copy was installed, which decides whether it may run as administrator.
+    install: Install,
     /// The preferences as last loaded or stored.
     prefs: RefCell<PreferencesView>,
     macros: RefCell<Vec<MacroView>>,
@@ -402,7 +413,10 @@ impl Background {
             notify(language, load_macros_error_message(&error, language));
             self.macros.borrow().clone()
         });
-        apply_system_changes(system_changes(&self.prefs.borrow().system, &prefs.system), language);
+        apply_system_changes(
+            system_changes(&self.prefs.borrow().system, &prefs.system, self.install),
+            language,
+        );
         self.show_language(prefs.language);
         self.show_interface_language(language);
         self.send_to_session(prefs.clone(), macros.clone());

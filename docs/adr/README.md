@@ -20,6 +20,7 @@ One file per decision, numbered, never edited after acceptance (supersede it wit
 | [0014](0014-desktop-app.md) | A Windows desktop app, not a server | accepted |
 | [0015](0015-dependencies.md) | Dependencies of the desktop app | accepted |
 | [0016](0016-signed-releases.md) | Signed releases through SignPath Foundation | superseded by 0017 |
-| [0017](0017-microsoft-store.md) | Releases through the Microsoft Store | accepted |
+| [0017](0017-microsoft-store.md) | Releases through the Microsoft Store | accepted; decision 5 in part superseded by 0018 |
+| [0018](0018-the-store-package-runs-with-normal-rights.md) | The Store package runs with normal rights | accepted |
 
 Needs an ADR first: a new external dependency, a hosted service, the toolchain pin or a pinned tool moving, a change to a published contract, or a gate added, loosened, or removed.

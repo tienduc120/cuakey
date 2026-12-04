@@ -120,16 +120,17 @@ impl SettingsForm {
         std::mem::take(&mut self.changed).then(|| self.view.clone())
     }
 
-    /// Options only Windows has are not drawn elsewhere, and keep their value.
+    /// Options only Windows has are not drawn elsewhere, and keep their value. The Store package cannot run as
+    /// administrator, so it does not offer to.
     #[must_use]
     pub const fn is_visible(&self, control: GatedControl) -> bool {
         match control {
+            GatedControl::RunAsAdministrator => matches!(self.platform, Platform::Windows),
             GatedControl::FixAutocomplete
             | GatedControl::ChromiumFix
             | GatedControl::DesktopShortcut
-            | GatedControl::RunAsAdministrator
             | GatedControl::StoreAppSupport
-            | GatedControl::ClipboardInput => matches!(self.platform, Platform::Windows),
+            | GatedControl::ClipboardInput => matches!(self.platform, Platform::Windows | Platform::WindowsStore),
             GatedControl::RestoreInvalidWord | GatedControl::AllowZwjfConsonants => true,
         }
     }

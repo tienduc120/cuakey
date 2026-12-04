@@ -42,8 +42,7 @@
     </Application>
   </Applications>
   <Capabilities>
+    <!-- Nothing that elevates: the Store package always runs with normal rights (ADR-0018). -->
     <rescap:Capability Name="runFullTrust" />
-    <!-- The "run as administrator" setting, so the keyboard reaches windows that run as administrator. -->
-    <rescap:Capability Name="allowElevation" />
   </Capabilities>
 </Package>

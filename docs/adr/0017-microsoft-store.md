@@ -1,6 +1,6 @@
 # 0017 - Releases through the Microsoft Store
 
-- **Status**: accepted; supersedes 0016
+- **Status**: accepted; supersedes 0016; decision 5 in part superseded by 0018
 - **Date**: 2026-11-28
 
 ## Context

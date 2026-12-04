@@ -7,7 +7,10 @@ use cuakey_application::{ImportMode, MacroView, PreferencesView};
 /// The system the window runs on. Options only Windows has are hidden elsewhere.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Platform {
+    /// Windows, unpacked from the zip.
     Windows,
+    /// Windows, installed from the Microsoft Store, whose package cannot run as administrator.
+    WindowsStore,
     Other,
 }
 

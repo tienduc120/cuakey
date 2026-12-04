@@ -2,7 +2,7 @@
 
 use cuakey_application::{SystemPrefs, Toggle};
 use cuakey_interfaces::Notice;
-use platform_windows::{StartupError, StartupMode};
+use platform_windows::{Install, StartupError, StartupMode};
 
 /// What a change of the system settings must do in Windows; `None` leaves that part as it is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -11,12 +11,21 @@ pub(crate) struct SystemChanges {
     pub(crate) shortcut: Option<Toggle>,
 }
 
-/// How `CuaKey` starts with Windows for `system`.
-pub(crate) const fn startup_mode(system: &SystemPrefs) -> StartupMode {
-    match (system.start_with_windows, system.run_as_administrator) {
+/// Whether `CuaKey`, installed as `install`, runs as administrator for `system`. The Store package cannot elevate, so
+/// there the setting, which a zip install may have left on, counts as off.
+pub(crate) const fn runs_as_administrator(system: &SystemPrefs, install: Install) -> bool {
+    match install {
+        Install::Loose => matches!(system.run_as_administrator, Toggle::On),
+        Install::Packaged => false,
+    }
+}
+
+/// How `CuaKey`, installed as `install`, starts with Windows for `system`.
+pub(crate) const fn startup_mode(system: &SystemPrefs, install: Install) -> StartupMode {
+    match (system.start_with_windows, runs_as_administrator(system, install)) {
         (Toggle::Off, _) => StartupMode::Off,
-        (Toggle::On, Toggle::Off) => StartupMode::Normal,
-        (Toggle::On, Toggle::On) => StartupMode::Elevated,
+        (Toggle::On, false) => StartupMode::Normal,
+        (Toggle::On, true) => StartupMode::Elevated,
     }
 }
 
@@ -47,12 +56,12 @@ pub(crate) const fn startup_notice(error: &StartupError, occasion: Occasion) -> 
     }
 }
 
-/// What going from `before` to `after` changes in Windows.
-pub(crate) fn system_changes(before: &SystemPrefs, after: &SystemPrefs) -> SystemChanges {
+/// What going from `before` to `after` changes in Windows for `CuaKey` installed as `install`.
+pub(crate) fn system_changes(before: &SystemPrefs, after: &SystemPrefs, install: Install) -> SystemChanges {
     let starts_differently = before.start_with_windows != after.start_with_windows
-        || before.run_as_administrator != after.run_as_administrator;
+        || runs_as_administrator(before, install) != runs_as_administrator(after, install);
     SystemChanges {
-        startup: starts_differently.then(|| startup_mode(after)),
+        startup: starts_differently.then(|| startup_mode(after, install)),
         shortcut: (before.desktop_shortcut != after.desktop_shortcut).then_some(after.desktop_shortcut),
     }
 }

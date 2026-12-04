@@ -154,6 +154,34 @@ fn windows_only_hidden_elsewhere() {
 }
 
 #[test]
+fn the_store_install_hides_run_as_administrator() {
+    let store = SettingsForm::new(PreferencesView::default(), Platform::WindowsStore);
+
+    let shown = store.is_visible(GatedControl::RunAsAdministrator);
+
+    assert!(
+        !shown,
+        "the Store package cannot run as administrator, so it does not offer to"
+    );
+}
+
+#[test]
+fn the_store_install_shows_the_other_windows_options() {
+    let store = SettingsForm::new(PreferencesView::default(), Platform::WindowsStore);
+
+    let hidden: Vec<GatedControl> = WINDOWS_ONLY
+        .into_iter()
+        .filter(|&control| control != GatedControl::RunAsAdministrator && !store.is_visible(control))
+        .collect();
+
+    assert_eq!(
+        hidden,
+        [],
+        "only running as administrator is missing from the Store install"
+    );
+}
+
+#[test]
 fn the_spelling_options_follow_spell_check_and_keep_their_value() {
     let mut view = PreferencesView::default();
     view.typing.restore_invalid_word = Toggle::On;

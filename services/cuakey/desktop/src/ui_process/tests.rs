@@ -5,11 +5,11 @@ use cuakey_application::{
     AppMemoryView, CodeTableValue, InputMethodValue, InterfaceLanguageValue, LanguageValue, PlacedWindow,
     PreferencesView, Toggle, WindowPlace, WindowPlaces,
 };
-use cuakey_interfaces::{COMPACT_SIZE, EXPANDED_SIZE, WindowKind, labels};
+use cuakey_interfaces::{COMPACT_SIZE, EXPANDED_SIZE, Platform, WindowKind, labels};
 use eframe::egui;
-use platform_windows::ScreenRect;
+use platform_windows::{Install, ScreenRect};
 
-use super::window::Window;
+use super::window::{Window, platform_of};
 use super::{Edit, edit_of, keep_places, largest_png, move_into_root, native_options, rebase, shown_kind};
 use crate::stores::Stores;
 
@@ -27,6 +27,24 @@ fn stored() -> PreferencesView {
         }],
         ..PreferencesView::default()
     }
+}
+
+#[test]
+fn the_store_install_opens_the_settings_for_the_store_package() {
+    let platform = platform_of(Install::Packaged);
+
+    assert_eq!(
+        platform,
+        Platform::WindowsStore,
+        "the settings window must not offer to run the Store package as administrator"
+    );
+}
+
+#[test]
+fn the_zip_install_opens_the_settings_for_plain_windows() {
+    let platform = platform_of(Install::Loose);
+
+    assert_eq!(platform, Platform::Windows);
 }
 
 #[test]
