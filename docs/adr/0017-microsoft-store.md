@@ -14,7 +14,7 @@ The Store signs only MSIX packages, and a packaged app runs differently: its wri
 ## Decision
 
 1. **CuaKey is published in the Microsoft Store as an MSIX package**, from the maintainer's individual Partner Center account, which the Store names as the publisher.
-2. **The release workflow builds the package and does not sign it.** It packs the `cuakey.exe` it built, with `services/cuakey/desktop/package/AppxManifest.xml` and the logos beside it, into `cuakey-<tag>-x64.msix` with `makeappx` from the Windows SDK on the runner, and keeps it as a workflow artifact. The maintainer uploads it in Partner Center. An unsigned package installs nowhere else, so it is not a release asset.
+2. **The release workflow builds the package and does not sign it.** It packs the `cuakey.exe` it built, with `services/cuakey/desktop/package/AppxManifest.xml` and the logos beside it, into `cuakey-<tag>-x64.msix` with `makeappx` from the Windows SDK on the runner, with a resource index from `makepri` (without it Windows draws the small logo on a square of the accent color), and keeps it as a workflow artifact. The maintainer uploads it in Partner Center. An unsigned package installs nowhere else, so it is not a release asset.
 3. **The package version is the workspace version with a fourth part of 0**, as the Store requires. The identity name and publisher in the manifest are the values Partner Center assigns.
 4. **The zip release stays, unsigned**, for people who would rather not use the Store. The SignPath steps, `.signpath/`, and the README's code signing policy go.
 5. **The app knows whether it runs from the package** (`GetCurrentPackageFullName`), and when it does:
