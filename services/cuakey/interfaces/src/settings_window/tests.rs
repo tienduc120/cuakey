@@ -640,10 +640,10 @@ fn about_name_says_no_open_source() {
 }
 
 #[test]
-fn version_is_1_1_1() {
+fn version_is_1_1_2() {
     for text in [&VIETNAMESE, &ENGLISH] {
         assert!(
-            text.about_version_license.contains("1.1.1"),
+            text.about_version_license.contains("1.1.2"),
             "{}",
             text.about_version_license
         );
