@@ -216,10 +216,36 @@ fn contenteditable_group() {
 }
 
 #[test]
-fn only_a_group_with_a_writable_value_takes_typing() {
+fn chrome_contenteditable_group() {
+    // A plain contenteditable as Chrome reports it: a group with the text-edit pattern and no Value pattern.
+    let editor = ElementProps {
+        flags: ElementFlags {
+            text_edit: true,
+            ..ENABLED
+        },
+        ..element(GROUP, "chrome.exe", "")
+    };
+
+    assert_eq!(
+        classify(&editor),
+        FocusClass::Text,
+        "a group with the text-edit pattern and no value takes typing"
+    );
+}
+
+#[test]
+fn a_group_that_shows_no_editing_takes_no_typing() {
     let read_only = ElementProps {
         value_read_only: Some(true),
         ..element(GROUP, "zalo.exe", "")
+    };
+    let read_only_text = ElementProps {
+        flags: ElementFlags {
+            text_edit: true,
+            ..ENABLED
+        },
+        value_read_only: Some(true),
+        ..element(GROUP, "chrome.exe", "")
     };
     let video_player = element(GROUP, "chrome.exe", "html5-video-player");
     let disabled = ElementProps {
@@ -240,9 +266,10 @@ fn only_a_group_with_a_writable_value_takes_typing() {
     };
 
     assert_eq!(
-        [&read_only, &video_player, &disabled].map(classify),
-        [FocusClass::NotText; 3],
-        "a group with a read-only value, one with no value, and a disabled one take no typing"
+        [&read_only, &read_only_text, &video_player, &disabled].map(classify),
+        [FocusClass::NotText; 4],
+        "a group with a read-only value, even with the text-edit pattern, one with neither pattern, and a disabled \
+         one take no typing"
     );
     assert_eq!(
         classify(&password),
