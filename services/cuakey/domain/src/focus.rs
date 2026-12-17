@@ -12,12 +12,13 @@ pub enum FocusState {
 }
 
 /// Whether typing in the focused control is converted. A password box and a control still being classified never
-/// are; a control that is not known to be a text box is only when the app is always on or text boxes are not required.
+/// are; a control that could not be read always is, since it may be a text box; a control known not to be one is only
+/// when the app is always on or text boxes are not required.
 pub const fn should_convert(focus: FocusState, only_text_boxes: OnOff, app_always_on: OnOff) -> bool {
     match focus {
         FocusState::Pending | FocusState::Password => false,
-        FocusState::Text => true,
-        FocusState::NotText | FocusState::Unknown => !only_text_boxes.is_on() || app_always_on.is_on(),
+        FocusState::Text | FocusState::Unknown => true,
+        FocusState::NotText => !only_text_boxes.is_on() || app_always_on.is_on(),
     }
 }
 

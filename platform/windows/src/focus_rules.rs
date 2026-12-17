@@ -34,6 +34,44 @@ const GROUP: i32 = 50026;
 const DATA_ITEM: i32 = 50029;
 const DOCUMENT: i32 = 50030;
 
+/// The control types that never take typing, judged by type alone: a key typed on one is a shortcut or a jump to an
+/// item, whatever its value says.
+const NEVER_TEXT: [i32; 33] = [
+    50000,     // button
+    50001,     // calendar
+    50002,     // check box
+    50005,     // hyperlink
+    50006,     // image
+    50007,     // list item
+    50008,     // list
+    50009,     // menu
+    50010,     // menu bar
+    50011,     // menu item
+    50012,     // progress bar
+    50013,     // radio button
+    50014,     // scroll bar
+    50015,     // slider
+    50017,     // status bar
+    50018,     // tab
+    50019,     // tab item
+    50020,     // text, a label
+    50021,     // tool bar
+    50022,     // tooltip
+    50023,     // tree
+    50024,     // tree item
+    50027,     // thumb
+    50028,     // data grid
+    DATA_ITEM, // a grid row; an Excel cell is a built-in rule
+    50031,     // split button
+    50034,     // header
+    50035,     // header item
+    50036,     // table
+    50037,     // title bar
+    50038,     // separator
+    50039,     // semantic zoom
+    50040,     // app bar
+];
+
 const CONSOLE_CLASS: &str = "ConsoleWindowClass";
 const EXCEL: &str = "excel.exe";
 const TERMINALS: [&str; 2] = ["windowsterminal.exe", "openconsole.exe"];
@@ -42,7 +80,8 @@ const CUAKEY: &str = "cuakey.exe";
 
 /// What the focused control is. A password box is checked first, so no later rule can let typing into one; a disabled
 /// control takes none; the built-in rules come before the generic ones because those apps' text areas are not edit
-/// boxes or documents to UI Automation.
+/// boxes or documents to UI Automation. Past those, a control takes typing unless something shows it does not: a
+/// missed text box is worse than typing converted in a game.
 pub fn classify(props: &ElementProps) -> FocusClass {
     if props.flags.password || props.es_password {
         return FocusClass::Password;
@@ -64,7 +103,10 @@ pub fn classify(props: &ElementProps) -> FocusClass {
             Some(read_only) => !read_only,
             None => props.flags.text_edit,
         },
-        _ => false,
+        never_text if NEVER_TEXT.contains(&never_text) => false,
+        // Anything else may be a text box whatever it is called: a web search box with suggestions is a combo box, and
+        // a game or a canvas app says nothing at all. Only a read-only value with no text-edit pattern rules it out.
+        _ => props.value_read_only != Some(true) || props.flags.text_edit,
     };
     if editable {
         FocusClass::Text

@@ -3,13 +3,24 @@ use crate::FocusClass;
 
 // UI Automation control type ids.
 const BUTTON: i32 = 50000;
+const CHECK_BOX: i32 = 50002;
+const COMBO_BOX: i32 = 50003;
 const EDIT: i32 = 50004;
+const HYPERLINK: i32 = 50005;
+const LIST_ITEM: i32 = 50007;
 const LIST: i32 = 50008;
+const MENU_ITEM: i32 = 50011;
+const SLIDER: i32 = 50015;
+const TAB_ITEM: i32 = 50019;
 const TEXT: i32 = 50020;
+const TREE_ITEM: i32 = 50024;
+const CUSTOM: i32 = 50025;
 const GROUP: i32 = 50026;
 const DATA_ITEM: i32 = 50029;
 const DOCUMENT: i32 = 50030;
+const WINDOW: i32 = 50032;
 const PANE: i32 = 50033;
+const TABLE: i32 = 50036;
 
 /// `ES_PASSWORD`, the edit window style that hides what is typed.
 const ES_PASSWORD: isize = 0x20;
@@ -43,6 +54,81 @@ fn chrome_input() {
         classify(&input),
         FocusClass::Text,
         "a web page's text field takes typing"
+    );
+}
+
+#[test]
+fn chrome_search_box_with_suggestions() {
+    // Google's and YouTube's search boxes are marked as combo boxes, since they show suggestions, and Chrome reports
+    // each as a combo box with a writable value.
+    let search = ElementProps {
+        value_read_only: Some(false),
+        ..element(COMBO_BOX, "chrome.exe", "")
+    };
+
+    assert_eq!(
+        classify(&search),
+        FocusClass::Text,
+        "a search box that shows suggestions takes typing"
+    );
+}
+
+#[test]
+fn a_control_that_says_nothing_takes_typing() {
+    let game = element(PANE, "game.exe", "");
+    let java_window = element(WINDOW, "javaw.exe", "SunAwtFrame");
+    let custom = element(CUSTOM, "app.exe", "");
+    let unknown_type = element(0, "", "");
+
+    assert_eq!(
+        [&game, &java_window, &custom, &unknown_type].map(classify),
+        [FocusClass::Text; 4],
+        "a pane, a window, a custom control and a control of an unknown type may be text boxes, so they take typing"
+    );
+}
+
+#[test]
+fn a_read_only_value_without_text_editing_takes_no_typing() {
+    let dropdown = ElementProps {
+        value_read_only: Some(true),
+        ..element(COMBO_BOX, "chrome.exe", "")
+    };
+    let editable_combo_box = ElementProps {
+        flags: ElementFlags {
+            text_edit: true,
+            ..ENABLED
+        },
+        value_read_only: Some(true),
+        ..element(COMBO_BOX, "chrome.exe", "")
+    };
+
+    assert_eq!(
+        classify(&dropdown),
+        FocusClass::NotText,
+        "a dropdown whose value is read-only takes no typing"
+    );
+    assert_eq!(
+        classify(&editable_combo_box),
+        FocusClass::Text,
+        "the text-edit pattern outweighs a value that says read-only"
+    );
+}
+
+#[test]
+fn controls_that_never_take_typing() {
+    let writable = [
+        BUTTON, CHECK_BOX, HYPERLINK, LIST, LIST_ITEM, MENU_ITEM, SLIDER, TAB_ITEM, TEXT, TREE_ITEM, DATA_ITEM, TABLE,
+    ]
+    .map(|control_type| ElementProps {
+        value_read_only: Some(false),
+        ..element(control_type, "chrome.exe", "")
+    });
+
+    assert_eq!(
+        writable.each_ref().map(classify),
+        [FocusClass::NotText; 12],
+        "a button, checkbox, link, list, list item, menu item, slider, tab, label, tree item, grid row or table takes no \
+         typing, even when it says its value is writable"
     );
 }
 
@@ -374,19 +460,13 @@ fn password_beats_rules() {
 }
 
 #[test]
-fn unknown_element_is_not_text() {
+fn a_control_not_known_to_be_enabled_takes_no_typing() {
     let nothing_known = ElementProps::default();
-    let enabled_unknown = element(0, "", "");
 
     assert_eq!(
         classify(&nothing_known),
         FocusClass::NotText,
-        "a control nothing is known about takes no typing"
-    );
-    assert_eq!(
-        classify(&enabled_unknown),
-        FocusClass::NotText,
-        "an enabled control of an unknown type takes no typing"
+        "a control nothing is known about, not even that it is enabled, takes no typing"
     );
 }
 
