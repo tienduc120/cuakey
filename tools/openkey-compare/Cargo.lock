@@ -14,7 +14,7 @@ dependencies = [
 
 [[package]]
 name = "cuakey-domain"
-version = "1.1.4"
+version = "1.1.5"
 dependencies = [
  "thiserror",
 ]
