@@ -15,12 +15,12 @@ use windows::Win32::System::Variant::VARIANT;
 use windows::core::{BSTR, Interface, PWSTR};
 
 use crate::com::ComScope;
-use crate::startup::{Instances, RunLevel, Trigger, run_value, task_spec};
+use crate::startup::{Instances, RunLevel, Trigger, quoted_path, task_spec};
 
-/// Registers the task `name` for `exe`, replacing one of the same name.
-pub(crate) fn create(name: &str, exe: &Path) -> windows::core::Result<()> {
+/// Registers the task `name`, which starts `exe` with `arguments`, replacing one of the same name.
+pub(crate) fn create(name: &str, exe: &Path, arguments: &str) -> windows::core::Result<()> {
     let _com = ComScope::enter()?;
-    register(name, exe)
+    register(name, exe, arguments)
 }
 
 /// Deletes the task `name`. A missing task fails with `ERROR_FILE_NOT_FOUND`, which the caller treats as done.
@@ -45,14 +45,14 @@ fn connect() -> windows::core::Result<(ITaskService, ITaskFolder)> {
     Ok((service, folder))
 }
 
-fn register(name: &str, exe: &Path) -> windows::core::Result<()> {
+fn register(name: &str, exe: &Path, arguments: &str) -> windows::core::Result<()> {
     let spec = task_spec();
     let (service, folder) = connect()?;
     // SAFETY: the flags argument is reserved and zero.
     let definition = unsafe { service.NewTask(0) }?;
     add_logon_trigger(&definition, spec.trigger)?;
     set_run_level(&definition, spec.run_level)?;
-    add_exec_action(&definition, exe)?;
+    add_exec_action(&definition, exe, arguments)?;
     apply_settings(&definition)?;
     let none = VARIANT::default();
     // SAFETY: the name and definition outlive the call; the empty variants mean the current user and no password, as
@@ -108,14 +108,16 @@ fn set_run_level(definition: &ITaskDefinition, level: RunLevel) -> windows::core
     unsafe { principal.SetLogonType(TASK_LOGON_INTERACTIVE_TOKEN) }
 }
 
-fn add_exec_action(definition: &ITaskDefinition, exe: &Path) -> windows::core::Result<()> {
+fn add_exec_action(definition: &ITaskDefinition, exe: &Path, arguments: &str) -> windows::core::Result<()> {
     // SAFETY: the call takes no arguments and returns the definition's collection.
     let actions = unsafe { definition.Actions() }?;
     // SAFETY: the type is a valid action type.
     let created = unsafe { actions.Create(TASK_ACTION_EXEC) }?;
     let exec: IExecAction = created.cast()?;
     // SAFETY: the string outlives the call, which copies it.
-    unsafe { exec.SetPath(&BSTR::from(run_value(exe))) }
+    unsafe { exec.SetPath(&BSTR::from(quoted_path(exe))) }?;
+    // SAFETY: the string outlives the call, which copies it.
+    unsafe { exec.SetArguments(&BSTR::from(arguments)) }
 }
 
 fn apply_settings(definition: &ITaskDefinition) -> windows::core::Result<()> {
@@ -146,6 +148,7 @@ pub(crate) struct Registered {
     pub(crate) run_level_highest: bool,
     pub(crate) trigger_user: String,
     pub(crate) action_path: String,
+    pub(crate) action_arguments: String,
 }
 
 /// The current user as the task's trigger names them.
@@ -203,6 +206,9 @@ fn inspect(name: &str) -> windows::core::Result<Registered> {
     let mut action_path = BSTR::new();
     // SAFETY: the pointer is to a local the call fills.
     unsafe { exec.Path(&raw mut action_path) }?;
+    let mut action_arguments = BSTR::new();
+    // SAFETY: the pointer is to a local the call fills.
+    unsafe { exec.Arguments(&raw mut action_arguments) }?;
     Ok(Registered {
         disallow_start: disallow_start.as_bool(),
         stop_when_leaving_mains: stop_when_leaving_mains.as_bool(),
@@ -211,5 +217,6 @@ fn inspect(name: &str) -> windows::core::Result<Registered> {
         run_level_highest: run_level == TASK_RUNLEVEL_HIGHEST,
         trigger_user: trigger_user.to_string(),
         action_path: action_path.to_string(),
+        action_arguments: action_arguments.to_string(),
     })
 }

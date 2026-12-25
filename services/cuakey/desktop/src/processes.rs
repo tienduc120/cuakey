@@ -4,7 +4,7 @@
 use cuakey_interfaces::WindowKind;
 use platform_windows::{AppMessage, SingleInstanceError, SingleInstanceGuard, WindowKind as ShownWindow, post_to};
 
-use crate::args::Mode;
+use crate::args::{Launch, Mode};
 
 pub(crate) const BACKGROUND_MUTEX: &str = r"Local\CuaKey.Background";
 /// The message window of the background process, which installers and updaters also post `Quit` to.
@@ -21,20 +21,29 @@ pub(crate) const fn instance_mutex(mode: &Mode) -> &'static str {
 }
 
 /// Where a second launch of `mode` sends its request before it exits, and what it asks: the running background opens
-/// the settings, and the running window process opens the window this launch was for.
-pub(crate) const fn second_launch(mode: &Mode) -> (&'static str, AppMessage) {
+/// the settings, and the running window process opens the window this launch was for. A background Windows starts at
+/// sign-in asks for nothing: it finds one running only when another way to start `CuaKey` at sign-in ran first, and
+/// the user, who asked for nothing, chose whether the settings show at startup.
+pub(crate) const fn second_launch(mode: &Mode) -> Option<(&'static str, AppMessage)> {
     match mode {
-        Mode::Background { .. } => (BACKGROUND_CLASS, AppMessage::ShowWindow(ShownWindow::Settings)),
-        Mode::Ui(kind) => (UI_CLASS, AppMessage::ShowWindow(shown_window(*kind))),
+        Mode::Background {
+            launch: Launch::AtSignIn,
+            ..
+        } => None,
+        Mode::Background {
+            launch: Launch::ByUser, ..
+        } => Some((BACKGROUND_CLASS, AppMessage::ShowWindow(ShownWindow::Settings))),
+        Mode::Ui(kind) => Some((UI_CLASS, AppMessage::ShowWindow(shown_window(*kind)))),
     }
 }
 
 /// Takes the single-instance mutex of `mode`. When another instance holds it, that instance is handed this launch's
-/// request and `None` comes back: this process has nothing left to do.
+/// request, if it has one, and `None` comes back: this process has nothing left to do.
 pub(crate) fn take_instance(mode: &Mode) -> Result<Option<SingleInstanceGuard>, SingleInstanceError> {
     let guard = SingleInstanceGuard::acquire(instance_mutex(mode))?;
-    if guard.is_none() {
-        let (class, message) = second_launch(mode);
+    if guard.is_none()
+        && let Some((class, message)) = second_launch(mode)
+    {
         // The other instance may still be starting, before its window exists; the request is then lost, as a click
         // on a program that is not ready yet is.
         if let Err(error) = post_to(class, message) {

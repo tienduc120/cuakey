@@ -2,12 +2,21 @@
 //! runs is the user's to decide in Task Manager, so the app can turn it on only while the user has not turned it off
 //! there.
 
-use windows::ApplicationModel::{StartupTask, StartupTaskState};
+use windows::ApplicationModel::Activation::ActivationKind;
+use windows::ApplicationModel::{AppInstance, StartupTask, StartupTaskState};
 use windows::Win32::Foundation::E_UNEXPECTED;
 use windows::core::HSTRING;
 
 /// The startup task's id, as the package manifest declares it.
 pub const PACKAGE_STARTUP_TASK_ID: &str = "CuaKey";
+
+/// Whether Windows started this process through the task, when the user signed in. The task passes no arguments, so
+/// only Windows can say; a process outside a package, which has no such task, never was.
+#[must_use]
+pub fn started_by_startup_task() -> bool {
+    in_free_thread(|| AppInstance::GetActivatedEventArgs()?.Kind())
+        .is_ok_and(|kind| kind == ActivationKind::StartupTask)
+}
 
 /// Asks Windows to turn the task on, and returns the state it is in afterwards.
 pub(crate) fn enable() -> windows::core::Result<StartupTaskState> {
@@ -28,3 +37,6 @@ fn task() -> windows::core::Result<StartupTask> {
 fn in_free_thread<T: Send>(work: impl FnOnce() -> windows::core::Result<T> + Send) -> windows::core::Result<T> {
     std::thread::scope(|scope| scope.spawn(work).join()).unwrap_or_else(|_panic| Err(E_UNEXPECTED.into()))
 }
+
+#[cfg(test)]
+mod tests;

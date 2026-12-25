@@ -33,7 +33,7 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     };
     match args::parse(&args) {
-        Ok(args::Mode::Background { focus_log }) => background::run(focus_log.as_deref(), &args),
+        Ok(args::Mode::Background { focus_log, launch }) => background::run(focus_log.as_deref(), launch, &args),
         Ok(args::Mode::Ui(kind)) => ui_process::run(kind),
         Err(error) => {
             tracing::warn!(error = %error, "the command line was refused");

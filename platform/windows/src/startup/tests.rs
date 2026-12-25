@@ -1,14 +1,25 @@
 use std::path::Path;
 
-use super::{BatteryRules, Install, Instances, RunLevel, StartupMode, Step, Trigger, run_value, steps, task_spec};
+use super::{
+    BatteryRules, Install, Instances, RunLevel, StartupMode, Step, Trigger, quoted_path, run_value, steps, task_spec,
+};
 
 #[test]
 fn run_value_quotes_path() {
-    let value = run_value(Path::new(r"C:\Program Files\CuaKey\cuakey.exe"));
+    let value = run_value(Path::new(r"C:\Program Files\CuaKey\cuakey.exe"), "--startup");
 
     assert_eq!(
-        value, r#""C:\Program Files\CuaKey\cuakey.exe""#,
-        "a path with spaces is quoted"
+        value, r#""C:\Program Files\CuaKey\cuakey.exe" --startup"#,
+        "a path with spaces is quoted, and the arguments follow it"
+    );
+}
+
+#[test]
+fn the_task_runs_the_quoted_path() {
+    assert_eq!(
+        quoted_path(Path::new(r"C:\Program Files\CuaKey\cuakey.exe")),
+        r#""C:\Program Files\CuaKey\cuakey.exe""#,
+        "the task keeps its arguments apart from the path"
     );
 }
 
@@ -173,13 +184,17 @@ mod registry {
         let _cleanup = Cleanup(name.clone());
         let exe = Path::new(r"C:\Program Files\CuaKey\cuakey.exe");
 
-        set_run_value(&name, exe).unwrap();
+        set_run_value(&name, exe, "--startup").unwrap();
         let written = read_run_value(&name).unwrap();
         delete_run_value(&name).unwrap();
         let after_delete = read_run_value(&name).unwrap();
         let second_delete = delete_run_value(&name);
 
-        assert_eq!(written, Some(run_value(exe)), "the value reads back as it was written");
+        assert_eq!(
+            written,
+            Some(run_value(exe, "--startup")),
+            "the value reads back as it was written"
+        );
         assert_eq!(after_delete, None, "the value is gone after the delete");
         assert!(second_delete.is_ok(), "deleting what is not there is success");
     }
@@ -190,7 +205,7 @@ mod live_task {
     use std::path::Path;
 
     use super::super::system::delete_task_error;
-    use super::{run_value, task_spec};
+    use super::{quoted_path, task_spec};
     use crate::task_scheduler::{self, Registered};
 
     /// Deletes the test task even when an assertion fails.
@@ -211,7 +226,7 @@ mod live_task {
         let exe = Path::new(r"C:\CuaKeyTest\missing.exe");
         let spec = task_spec();
 
-        task_scheduler::create(&name, exe).unwrap();
+        task_scheduler::create(&name, exe, "--startup").unwrap();
         let registered = task_scheduler::read_back(&name).unwrap();
         task_scheduler::delete(&name).unwrap();
         let second_delete = task_scheduler::delete(&name).or_else(delete_task_error);
@@ -225,7 +240,8 @@ mod live_task {
                 priority: spec.priority,
                 run_level_highest: true,
                 trigger_user: task_scheduler::expected_trigger_user().unwrap(),
-                action_path: run_value(exe),
+                action_path: quoted_path(exe),
+                action_arguments: "--startup".to_owned(),
             },
             "the task reads back as it was registered"
         );

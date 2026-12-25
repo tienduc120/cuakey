@@ -115,10 +115,16 @@ pub(crate) const fn task_spec() -> TaskSpec {
     }
 }
 
-/// The program as the `Run` value and the task action name it: the path in quotes, so spaces do not split it.
+/// The program as the task action names it: the path in quotes, so spaces do not split it.
 #[must_use]
-pub fn run_value(exe: &Path) -> String {
+pub(crate) fn quoted_path(exe: &Path) -> String {
     format!("\"{}\"", exe.display())
+}
+
+/// The command line the `Run` value holds: the quoted path, then `arguments`.
+#[must_use]
+pub fn run_value(exe: &Path, arguments: &str) -> String {
+    format!("{} {arguments}", quoted_path(exe))
 }
 
 #[cfg(windows)]
@@ -174,14 +180,17 @@ mod system {
         PackageStartupOff(i32),
     }
 
-    /// Makes `mode` the one way `CuaKey` starts with Windows.
-    pub fn apply(mode: StartupMode) -> Result<(), StartupError> {
+    /// Makes `mode` the one way `CuaKey` starts with Windows, where the `Run` value and the task start it with
+    /// `arguments`. The package's startup task passes none.
+    pub fn apply(mode: StartupMode, arguments: &str) -> Result<(), StartupError> {
         let program = program_path().map_err(StartupError::ProgramPath)?;
         for &step in steps(Install::current(), mode) {
             match step {
-                Step::SetRunValue => set_run_value(ENTRY_NAME, &program)?,
+                Step::SetRunValue => set_run_value(ENTRY_NAME, &program, arguments)?,
                 Step::DeleteRunValue => delete_run_value(ENTRY_NAME)?,
-                Step::CreateTask => task_scheduler::create(ENTRY_NAME, &program).map_err(create_task_error)?,
+                Step::CreateTask => {
+                    task_scheduler::create(ENTRY_NAME, &program, arguments).map_err(create_task_error)?;
+                }
                 Step::DeleteTask => task_scheduler::delete(ENTRY_NAME).or_else(delete_task_error)?,
                 Step::EnablePackageStartup => {
                     let state = package_startup::enable().map_err(|source| package_startup_error("turn on", source))?;
@@ -289,10 +298,10 @@ mod system {
         StartupError::Registry { action, source }
     }
 
-    /// Writes the `Run` value `name`, pointing at `exe`.
-    pub(super) fn set_run_value(name: &str, exe: &Path) -> Result<(), StartupError> {
+    /// Writes the `Run` value `name`, which starts `exe` with `arguments`.
+    pub(super) fn set_run_value(name: &str, exe: &Path, arguments: &str) -> Result<(), StartupError> {
         let key = Key::create_run()?;
-        let data: Vec<u8> = run_value(exe)
+        let data: Vec<u8> = run_value(exe, arguments)
             .encode_utf16()
             .chain(std::iter::once(0))
             .flat_map(u16::to_le_bytes)

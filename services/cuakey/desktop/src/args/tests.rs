@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use cuakey_interfaces::WindowKind;
 
-use super::{ArgsError, Mode, parse, window_args, window_name};
+use super::{ArgsError, Launch, Mode, STARTUP, parse, window_args, window_name};
 
 fn args(words: &[&str]) -> Vec<String> {
     words.iter().map(|word| (*word).to_owned()).collect()
@@ -10,12 +10,18 @@ fn args(words: &[&str]) -> Vec<String> {
 
 #[test]
 fn args_parse_modes() {
-    assert_eq!(parse(&[]).unwrap(), Mode::Background { focus_log: None });
+    assert_eq!(
+        parse(&[]).unwrap(),
+        Mode::Background {
+            focus_log: None,
+            launch: Launch::ByUser
+        }
+    );
     let Ok(Mode::Ui(window)) = parse(&args(&["--ui", "settings"])) else {
         panic!("--ui starts the window process");
     };
     assert_eq!(window, WindowKind::Settings);
-    let Ok(Mode::Background { focus_log }) = parse(&args(&["--focus-log", r"C:\logs\focus.log"])) else {
+    let Ok(Mode::Background { focus_log, .. }) = parse(&args(&["--focus-log", r"C:\logs\focus.log"])) else {
         panic!("--focus-log starts the background process");
     };
     assert_eq!(focus_log, Some(PathBuf::from(r"C:\logs\focus.log")));
@@ -23,6 +29,25 @@ fn args_parse_modes() {
         matches!(parse(&args(&["--frobnicate"])), Err(ArgsError::Unexpected(arg)) if arg == "--frobnicate"),
         "an unknown argument is refused"
     );
+}
+
+#[test]
+fn the_arguments_windows_starts_the_app_with_at_sign_in_say_so() {
+    assert_eq!(
+        parse(&args(&[STARTUP])).unwrap(),
+        Mode::Background {
+            focus_log: None,
+            launch: Launch::AtSignIn
+        }
+    );
+}
+
+#[test]
+fn a_start_at_sign_in_takes_nothing_more() {
+    assert!(matches!(
+        parse(&args(&[STARTUP, "--ui", "settings"])),
+        Err(ArgsError::Unexpected(arg)) if arg == "--ui"
+    ));
 }
 
 #[test]

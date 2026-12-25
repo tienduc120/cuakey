@@ -29,19 +29,29 @@ use platform_windows::{
     MessageWindow, RelaunchError, SingleInstanceError, SingleInstanceGuard, StartFocusWatchError, StartHookError,
     StartupMode, Tray, TrayError, TrayEvent, apply_startup, beep, double_click_time, foreground_layout, ime_open,
     is_elevated, is_english, post_to, program_path, relaunch_elevated, set_desktop_shortcut, show_notice,
-    show_notice_and_wait, trim_working_set,
+    show_notice_and_wait, started_by_startup_task, trim_working_set,
 };
 
 use self::hook::{HookHandler, HookWorld, Report, SessionUpdate};
 use self::menu::{MenuMap, menu_app, tray_icon, tray_tooltip};
 use self::system::{Occasion, SystemChanges, runs_as_administrator, startup_mode, startup_notice, system_changes};
 use self::tray_clicks::{TrayClicks, TrayResponse};
-use crate::args::{Mode, window_args};
+use crate::args::{Launch, Mode, STARTUP, window_args};
 use crate::processes::{BACKGROUND_CLASS, UI_CLASS, shown_window, take_instance, window_kind};
 use crate::stores::{OpenStoresError, Origin, Stores, stored_interface_language};
 
-/// This process, as the single-instance functions name it; its focus log plays no part there.
-const THIS_PROCESS: Mode = Mode::Background { focus_log: None };
+/// This process, started by `launch`, as the single-instance functions name it; its focus log plays no part there. The
+/// package's startup task passes no arguments, so only Windows can tell such a start from the user's.
+fn this_process(launch: Launch) -> Mode {
+    let launch = match launch {
+        Launch::ByUser if started_by_startup_task() => Launch::AtSignIn,
+        Launch::ByUser | Launch::AtSignIn => launch,
+    };
+    Mode::Background {
+        focus_log: None,
+        launch,
+    }
+}
 
 /// Why the background process could not start.
 #[derive(Debug, thiserror::Error)]
@@ -62,10 +72,10 @@ enum StartError {
     Hook(#[source] StartHookError),
 }
 
-/// Runs the background process until it is told to quit. `args` are this launch's own, handed on when it starts
-/// itself again as administrator.
-pub(crate) fn run(focus_log: Option<&Path>, args: &[String]) -> ExitCode {
-    match start(focus_log, args) {
+/// Runs the background process, started by `launch`, until it is told to quit. `args` are this launch's own, handed on
+/// when it starts itself again as administrator.
+pub(crate) fn run(focus_log: Option<&Path>, launch: Launch, args: &[String]) -> ExitCode {
+    match start(focus_log, launch, args) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             tracing::error!(error = ?error, "the background process could not start");
@@ -80,8 +90,9 @@ pub(crate) fn run(focus_log: Option<&Path>, args: &[String]) -> ExitCode {
     }
 }
 
-fn start(focus_log: Option<&Path>, args: &[String]) -> Result<(), StartError> {
-    let Some(guard) = take_instance(&THIS_PROCESS).map_err(StartError::Instance)? else {
+fn start(focus_log: Option<&Path>, launch: Launch, args: &[String]) -> Result<(), StartError> {
+    let this_process = this_process(launch);
+    let Some(guard) = take_instance(&this_process).map_err(StartError::Instance)? else {
         return Ok(());
     };
     let stores = Stores::open().map_err(StartError::Stores)?;
@@ -89,7 +100,7 @@ fn start(focus_log: Option<&Path>, args: &[String]) -> Result<(), StartError> {
     let language = prefs.view.system.interface_language;
     let macros = load_macros(&stores, language);
     let install = Install::current();
-    let Some(_guard) = elevate_if_asked(guard, &prefs, install, args)? else {
+    let Some(_guard) = elevate_if_asked(guard, &this_process, &prefs, install, args)? else {
         return Ok(());
     };
     // The defaults in place of unread preferences are not the user's way to start, so Windows keeps its own.
@@ -128,9 +139,10 @@ fn load_macros(stores: &Stores, language: InterfaceLanguageValue) -> Vec<MacroVi
 
 /// Starts `CuaKey`, installed as `install`, again as administrator when the settings ask for it and this process is
 /// not. The guard goes first, so the new process can take it; `None` means the new process runs and this one is done.
-/// A refused or failed prompt carries on with normal rights, after a notice.
+/// A refused or failed prompt carries on with normal rights, after a notice, as `this_process` again.
 fn elevate_if_asked(
     guard: SingleInstanceGuard,
+    this_process: &Mode,
     prefs: &Loaded,
     install: Install,
     args: &[String],
@@ -149,7 +161,7 @@ fn elevate_if_asked(
     };
     let language = prefs.view.system.interface_language;
     notify(language, notice_message(notice, language));
-    take_instance(&THIS_PROCESS).map_err(StartError::Instance)
+    take_instance(this_process).map_err(StartError::Instance)
 }
 
 /// Starts the threads and the icon, and runs the message loop until a `Quit`.
@@ -605,7 +617,7 @@ fn apply_system_changes(changes: SystemChanges, language: InterfaceLanguageValue
 }
 
 fn apply_startup_mode(mode: StartupMode, occasion: Occasion, language: InterfaceLanguageValue) {
-    let Err(error) = apply_startup(mode) else {
+    let Err(error) = apply_startup(mode, STARTUP) else {
         return;
     };
     tracing::warn!(error = ?error, "could not change how the app starts with Windows");
