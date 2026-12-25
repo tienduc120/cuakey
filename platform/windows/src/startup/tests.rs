@@ -58,19 +58,29 @@ fn the_step_that_can_need_elevation_goes_first() {
 fn a_packaged_app_starts_through_its_package_not_the_run_key() {
     assert_eq!(
         steps(Install::Packaged, StartupMode::Off),
-        [Step::DeleteTask, Step::DisablePackageStartup],
+        [Step::DeleteTask, Step::DeleteRunValue, Step::DisablePackageStartup],
         "off removes the task and turns the package's startup off"
     );
     assert_eq!(
         steps(Install::Packaged, StartupMode::Normal),
-        [Step::DeleteTask, Step::EnablePackageStartup],
+        [Step::DeleteTask, Step::DeleteRunValue, Step::EnablePackageStartup],
         "Windows never reads a packaged app's own copy of the Run key, so the package's startup takes its place"
     );
     assert_eq!(
         steps(Install::Packaged, StartupMode::Elevated),
-        [Step::CreateTask, Step::DisablePackageStartup],
+        [Step::CreateTask, Step::DeleteRunValue, Step::DisablePackageStartup],
         "the package's startup cannot run elevated, so the task does it"
     );
+}
+
+#[test]
+fn a_packaged_app_removes_the_run_value_a_loose_copy_left() {
+    for mode in [StartupMode::Off, StartupMode::Normal, StartupMode::Elevated] {
+        assert!(
+            steps(Install::Packaged, mode).contains(&Step::DeleteRunValue),
+            "a loose copy's Run value would start that copy beside the package at sign-in ({mode:?})"
+        );
+    }
 }
 
 #[cfg(windows)]

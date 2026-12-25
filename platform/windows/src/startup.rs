@@ -1,5 +1,5 @@
-//! Starting `CuaKey` with Windows: a value under the user's `Run` key, or a scheduled task when it must run elevated.
-//! Exactly one of the two is ever active.
+//! Starting `CuaKey` with Windows: a value under the user's `Run` key, or for a package its own startup task, or a
+//! scheduled task when it must run elevated. Exactly one of them is ever active.
 
 use std::path::Path;
 
@@ -32,19 +32,23 @@ enum Step {
     DisablePackageStartup,
 }
 
-/// The two changes that make `mode` the one way `CuaKey`, installed as `install`, starts. The one that touches the task
+/// The changes that make `mode` the one way `CuaKey`, installed as `install`, starts. The one that touches the task
 /// goes first, since it is the one that can be refused for want of rights, and a refusal then leaves the previous state
-/// as it was.
+/// as it was. A package also removes the `Run` value a loose copy left, which would start that copy beside it, and does
+/// so before the package's own step, which the user's choice in Task Manager can refuse.
 #[cfg(any(windows, test))]
-const fn steps(install: Install, mode: StartupMode) -> [Step; 2] {
-    let (start, stop) = match install {
-        Install::Loose => (Step::SetRunValue, Step::DeleteRunValue),
-        Install::Packaged => (Step::EnablePackageStartup, Step::DisablePackageStartup),
-    };
-    match mode {
-        StartupMode::Off => [Step::DeleteTask, stop],
-        StartupMode::Normal => [Step::DeleteTask, start],
-        StartupMode::Elevated => [Step::CreateTask, stop],
+const fn steps(install: Install, mode: StartupMode) -> &'static [Step] {
+    match (install, mode) {
+        (Install::Loose, StartupMode::Off) => &[Step::DeleteTask, Step::DeleteRunValue],
+        (Install::Loose, StartupMode::Normal) => &[Step::DeleteTask, Step::SetRunValue],
+        (Install::Loose, StartupMode::Elevated) => &[Step::CreateTask, Step::DeleteRunValue],
+        (Install::Packaged, StartupMode::Off) => &[Step::DeleteTask, Step::DeleteRunValue, Step::DisablePackageStartup],
+        (Install::Packaged, StartupMode::Normal) => {
+            &[Step::DeleteTask, Step::DeleteRunValue, Step::EnablePackageStartup]
+        }
+        (Install::Packaged, StartupMode::Elevated) => {
+            &[Step::CreateTask, Step::DeleteRunValue, Step::DisablePackageStartup]
+        }
     }
 }
 
@@ -173,7 +177,7 @@ mod system {
     /// Makes `mode` the one way `CuaKey` starts with Windows.
     pub fn apply(mode: StartupMode) -> Result<(), StartupError> {
         let program = program_path().map_err(StartupError::ProgramPath)?;
-        for step in steps(Install::current(), mode) {
+        for &step in steps(Install::current(), mode) {
             match step {
                 Step::SetRunValue => set_run_value(ENTRY_NAME, &program)?,
                 Step::DeleteRunValue => delete_run_value(ENTRY_NAME)?,
