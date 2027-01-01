@@ -7,13 +7,11 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
-[dependencies]
-platform-clock = { workspace = true }
-thiserror = { workspace = true, features = ["std"] }
-
 # The bindings only build for Windows, so the modules that use them do too.
 [target.'cfg(windows)'.dependencies]
+platform-clock = { workspace = true }
 platform-task = { workspace = true }
+thiserror = { workspace = true, features = ["std"] }
 tracing = { workspace = true }
 windows = { workspace = true, features = [
   "ApplicationModel",
@@ -40,6 +38,10 @@ windows = { workspace = true, features = [
   "Win32_UI_Shell",
   "Win32_UI_WindowsAndMessaging",
 ] }
+
+# Some tests of the Windows modules run on every system.
+[dev-dependencies]
+platform-clock = { workspace = true }
 
 [lints]
 workspace = true
