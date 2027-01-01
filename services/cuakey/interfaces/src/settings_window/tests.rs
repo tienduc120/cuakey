@@ -143,8 +143,7 @@ fn show_in(
     let commands = output
         .viewport_output
         .get(&egui::ViewportId::ROOT)
-        .map(|viewport| viewport.commands.clone())
-        .unwrap_or_default();
+        .map_or_default(|viewport| viewport.commands.clone());
     let mut shown = Shown {
         actions,
         texts: Vec::new(),
