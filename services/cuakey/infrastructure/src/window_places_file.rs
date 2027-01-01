@@ -76,9 +76,7 @@ impl JsonWindowPlacesStore {
     }
 
     fn load_blocking(&self) -> Result<WindowPlaces, FileError> {
-        Ok(read_if_present(&self.path())?
-            .map(|bytes| parse_places(&bytes))
-            .unwrap_or_default())
+        Ok(read_if_present(&self.path())?.map_or_default(|bytes| parse_places(&bytes)))
     }
 
     fn save_blocking(&self, places: &WindowPlaces) -> Result<(), FileError> {

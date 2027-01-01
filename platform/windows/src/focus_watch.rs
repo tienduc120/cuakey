@@ -754,8 +754,7 @@ mod watch {
     fn app_of(event_window: Option<HWND>) -> String {
         app_window(event_window, focus_window_in_front, window_in_front)
             .and_then(|window| image_path_of(top_level(window)))
-            .map(|path| app_name(&path))
-            .unwrap_or_default()
+            .map_or_default(|path| app_name(&path))
     }
 
     /// `window`, unless it is null.

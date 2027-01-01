@@ -82,7 +82,7 @@ fn title_bar_requests(output: &egui::FullOutput) -> Vec<SystemTheme> {
     output
         .viewport_output
         .get(&egui::ViewportId::ROOT)
-        .map(|viewport| {
+        .map_or_default(|viewport| {
             viewport
                 .commands
                 .iter()
@@ -95,7 +95,6 @@ fn title_bar_requests(output: &egui::FullOutput) -> Vec<SystemTheme> {
                 })
                 .collect()
         })
-        .unwrap_or_default()
 }
 
 #[test]

@@ -195,8 +195,7 @@ fn root_commands_in(native: egui::ViewportInfo, send: impl FnOnce(&egui::Context
     output
         .viewport_output
         .get(&egui::ViewportId::ROOT)
-        .map(|viewport| viewport.commands.clone())
-        .unwrap_or_default()
+        .map_or_default(|viewport| viewport.commands.clone())
 }
 
 /// What moving `window` into the root viewport tells that viewport.
@@ -360,8 +359,7 @@ fn commands_drawing(window: &mut Window) -> Vec<egui::ViewportCommand> {
     output
         .viewport_output
         .get(&egui::ViewportId::ROOT)
-        .map(|viewport| viewport.commands.clone())
-        .unwrap_or_default()
+        .map_or_default(|viewport| viewport.commands.clone())
 }
 
 /// The titles `commands` give the native window, in order.
@@ -479,8 +477,7 @@ fn draw_at(window: &mut Window, corner: egui::Pos2, scale: f32) -> Vec<egui::Vie
     output
         .viewport_output
         .get(&egui::ViewportId::ROOT)
-        .map(|viewport| viewport.commands.clone())
-        .unwrap_or_default()
+        .map_or_default(|viewport| viewport.commands.clone())
 }
 
 /// Whether `commands` move the native window.
